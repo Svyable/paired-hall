@@ -178,8 +178,8 @@ theorem exists_injective_of_pair_certificate (N : A → Finset B)
 noncomputable def load (f : A → B) (b : B) : ℕ :=
   open Classical in (univ.filter fun a => f a = b).card
 
-/-- Injectivity is exactly the load gate: every vertex load `≤ 1`. -/
 omit [Fintype B] in
+/-- Injectivity is exactly the load gate: every vertex load `≤ 1`. -/
 theorem load_le_one_of_injective {f : A → B} (hf : Function.Injective f)
     (b : B) : load f b ≤ 1 := by
   classical
