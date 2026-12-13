@@ -1,4 +1,4 @@
-name = "paired-hall"
+name = "pairedHall"
 version = "0.1.0"
 defaultTargets = ["PairedHall"]
 
