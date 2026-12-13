@@ -1,9 +1,44 @@
 name: verify
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
       - run: python3 check.py
       - run: python3 -O check.py
+      - run: python3 check_cube.py
+      - run: python3 -O check_cube.py
+      - name: One-pin Lean replay + axiom audit
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake env lean -DwarningAsError=true lean/PairedHall.lean 2>&1 | tee lean-replay.log
+          python3 - <<'PYEOF'
+          import re, sys
+          from pathlib import Path
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for src in Path("lean").glob("*.lean"):
+              text = src.read_text()
+              # strip comments before sorry scan
+              text = re.sub(r"/-.*?-/", "", text, flags=re.S)
+              text = re.sub(r"--.*", "", text)
+              if re.search(r"\b(?:sorry|admit|native_decide)\b", text):
+                  sys.exit(f"sorry/admit/native_decide in {src}")
+          log = Path("lean-replay.log").read_text()
+          reports = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", log)
+          if not reports:
+              sys.exit("no axiom reports in replay log")
+          for name, axs in reports:
+              got = {a.strip() for a in axs.split(",") if a.strip()}
+              if not got <= allowed:
+                  sys.exit(f"nonstandard axioms for {name}: {got}")
+              print(name, sorted(got))
+          print(f"axiom audit PASS ({len(reports)} reports, standard only)")
+          PYEOF
